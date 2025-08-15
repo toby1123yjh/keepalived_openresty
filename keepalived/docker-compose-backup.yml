@@ -1,0 +1,61 @@
+# Keepalived 备节点 Docker Compose 配置
+# 用于高可用网络代理架构的VIP管理
+
+version: '3.8'
+
+services:
+  keepalived:
+    image: osixia/keepalived:2.0.20
+    container_name: keepalived-backup
+    restart: always
+    
+    # 使用主机网络模式，便于VIP管理
+    network_mode: "host"
+    
+    volumes:
+      # 挂载备节点配置文件
+      - ./keepalived-backup.conf:/usr/local/etc/keepalived/keepalived.conf:ro
+      
+      # 挂载脚本目录
+      - ./scripts/check_service.sh:/usr/local/bin/check_service.sh:ro
+      
+      # 挂载日志目录
+      - ./logs:/var/log
+      
+      # 可选：挂载额外的脚本
+      # - ./scripts:/usr/local/bin/scripts:ro
+    
+    # 容器权限（VIP管理需要网络管理权限）
+    cap_add:
+      - NET_ADMIN
+      - NET_BROADCAST
+      - NET_RAW
+    
+    # 环境变量
+    environment:
+      - TZ=Asia/Shanghai
+      
+    # 启动命令（确保脚本可执行）
+    command: >
+      /bin/bash -c "
+        chmod +x /usr/local/bin/check_service.sh &&
+        mkdir -p /var/log &&
+        /usr/sbin/keepalived -n -l -D -f /usr/local/etc/keepalived/keepalived.conf
+      "
+    
+    # 健康检查
+    healthcheck:
+      test: ["CMD", "pgrep", "keepalived"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    
+    # 日志配置
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+  
+

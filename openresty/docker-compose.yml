@@ -1,0 +1,55 @@
+# OpenResty 代理服务器 Docker Compose 配置
+version: '3.8'
+
+services:
+  openresty:
+    image: openresty/openresty:alpine
+    container_name: openresty-proxy
+    restart: always
+    network_mode: "host"  # 使用主机网络模式，便于与Keepalived和LVS集成
+    
+    volumes:
+      # 挂载配置文件
+      - ./nginx.conf:/usr/local/openresty/nginx/conf/nginx.conf:ro
+      - ./scripts:/etc/nginx/scripts:ro
+      - ./logs:/usr/local/openresty/nginx/logs
+      
+      # 可选：挂载自定义Lua脚本
+      # - ./lua:/usr/local/openresty/nginx/lua:ro
+      
+    # 启动命令
+    command: >
+      /bin/sh -c "
+        mkdir -p /etc/nginx/scripts &&
+        chmod +x /etc/nginx/scripts/*.sh &&
+        /usr/local/openresty/bin/openresty -g 'daemon off;'
+      "
+    
+    # 容器权限
+    cap_add:
+      - NET_ADMIN  # 网络管理权限
+      
+    # 环境变量
+    environment:
+      - TZ=Asia/Shanghai
+      
+    # 健康检查
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+      
+    # 日志配置
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+
+# 数据卷配置
+volumes:
+  logs:
+    driver: local
